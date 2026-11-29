@@ -1,0 +1,20 @@
+{
+  "name": "bic-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API del Sistema BIC (control de etiquetas)",
+  "engines": { "node": ">=20.6" },
+  "scripts": {
+    "predev": "node scripts/ensure-env.js",
+    "dev": "node --env-file=.env --watch src/server.js",
+    "prestart": "node scripts/ensure-env.js",
+    "start": "node --env-file=.env src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
