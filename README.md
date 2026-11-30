@@ -32,7 +32,7 @@ Para **empezar de cero**, detén el servidor y borra la carpeta `data/`.
 ### Pruebas
 
 ```bash
-npm test           # 16 pruebas de las reglas de negocio (node:test, sin dependencias extra)
+npm test           # 17 pruebas de las reglas de negocio (node:test, sin dependencias extra)
 ```
 
 ### Probar la API a mano

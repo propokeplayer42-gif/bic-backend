@@ -25,10 +25,16 @@ export function createPedidosService(store) {
     return piezas > 0 ? { caja, piezas } : null;
   }
 
-  function siguiente(pedidoId) {
-    const p = store.data.pedidos.find((x) => x.id === pedidoId);
-    return p ? calcularSiguiente(p, etiquetasDe(pedidoId)) : null;
+  function buscar(id) {
+    const p = store.data.pedidos.find((x) => x.id === id);
+    if (!p) throw new HttpError(404, 'Pedido no encontrado');
+    return p;
   }
+
+  /** Siguiente caja y piezas del pedido; null si ya tiene todas sus etiquetas. 404 si no existe. */
+  const siguiente = (pedidoId) => calcularSiguiente(buscar(pedidoId), etiquetasDe(pedidoId));
+
+  const get = (id) => toView(buscar(id));
 
   function toView(p, hechas = etiquetasDe(p.id)) {
     const total = totalCajas(p);
@@ -55,7 +61,11 @@ export function createPedidosService(store) {
     return mapa;
   }
 
-  const entero = (v) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null);
+  /** Acepta números o texto numérico (Excel y CSV llegan de las dos formas). */
+  const entero = (v) => {
+    const n = typeof v === 'string' ? Number(v.trim()) : v;
+    return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null;
+  };
 
   return {
     siguiente,
@@ -65,11 +75,7 @@ export function createPedidosService(store) {
       return store.data.pedidos.map((p) => toView(p, porPedido.get(p.id) ?? []));
     },
 
-    get(id) {
-      const p = store.data.pedidos.find((x) => x.id === id);
-      if (!p) throw new HttpError(404, 'Pedido no encontrado');
-      return toView(p);
-    },
+    get,
 
     /** RF-12: rows = [{ numero, cliente, producto, cantidad, piezasPorCaja? }] */
     importRows(rows) {
@@ -89,8 +95,7 @@ export function createPedidosService(store) {
           cliente: String(r?.cliente ?? '').trim(),
           producto: String(r?.producto ?? '').trim().toLowerCase(),
           cantidad: entero(r?.cantidad),
-          piezasPorCaja:
-            r?.piezasPorCaja === undefined || r?.piezasPorCaja === '' ? PIEZAS_POR_CAJA_DEFAULT : entero(r.piezasPorCaja),
+          piezasPorCaja: r?.piezasPorCaja == null || r.piezasPorCaja === '' ? PIEZAS_POR_CAJA_DEFAULT : entero(r.piezasPorCaja),
         };
 
         if (!reg.numero || !reg.cliente || !reg.producto) {
@@ -115,7 +120,7 @@ export function createPedidosService(store) {
     },
 
     remove(id) {
-      const p = this.get(id);
+      const p = get(id);
       if (p.estatus !== 'No iniciado') throw new HttpError(409, 'Solo se puede eliminar un pedido "No iniciado".');
       store.data.pedidos = store.data.pedidos.filter((x) => x.id !== id);
       store.save();

@@ -1,10 +1,9 @@
 import { Router } from 'express';
-import { authenticate } from '../middleware/auth.js';
 import { HttpError } from '../utils/errors.js';
 import { signToken } from '../utils/jwt.js';
 import { bloqueado, registrarFallo } from '../middleware/loginLimiter.js';
 
-export default function authRoutes(store, { empleados }) {
+export default function authRoutes({ empleados }, auth) {
   const r = Router();
 
   // RF-01: inicio de sesión con número de empleado y contraseña -> JWT
@@ -18,7 +17,7 @@ export default function authRoutes(store, { empleados }) {
     res.json({ token: signToken(user), user });
   });
 
-  r.get('/me', authenticate(store), (req, res) => res.json({ user: req.user }));
+  r.get('/me', auth, (req, res) => res.json({ user: req.user }));
 
   return r;
 }

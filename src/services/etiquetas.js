@@ -7,8 +7,16 @@ import { HttpError } from '../utils/errors.js';
  *  - RF-21  bitácora de quién y cuándo edita, reimprime o elimina
  */
 export function createEtiquetasService(store, pedidos, { horasTurno = 12 } = {}) {
-  const unir = (
+  /** Solo el operador que la generó, dentro de su turno, puede eliminarla. */
+  const enTurno = (e, actor) =>
+    actor.rol === 'Operador' &&
+    e.empleado === actor.numero &&
+    Date.now() - new Date(e.fecha).getTime() < horasTurno * 3600 * 1000;
+
+  /** Etiqueta con los datos de su pedido y operador; `delTurno` dice si `actor` la generó en su turno actual. */
+  const vista = (
     e,
+    actor,
     p = store.data.pedidos.find((x) => x.id === e.pedidoId),
     emp = store.data.empleados.find((x) => x.numero === e.empleado)
   ) => ({
@@ -17,6 +25,7 @@ export function createEtiquetasService(store, pedidos, { horasTurno = 12 } = {})
     cliente: p?.cliente,
     producto: p?.producto,
     operador: emp ? `${emp.nombre} ${emp.apellido}` : e.empleado,
+    delTurno: enTurno(e, actor),
   });
 
   const buscar = (id) => {
@@ -36,25 +45,18 @@ export function createEtiquetasService(store, pedidos, { horasTurno = 12 } = {})
     });
   };
 
-  const enTurno = (e, actor) =>
-    actor.rol === 'Operador' &&
-    e.empleado === actor.numero &&
-    Date.now() - new Date(e.fecha).getTime() < horasTurno * 3600 * 1000;
-
   return {
-    list() {
-      // Índices por id para unir en una sola pasada (en vez de buscar en los arreglos por cada etiqueta).
+    list(actor) {
       const pedidosPorId = new Map(store.data.pedidos.map((p) => [p.id, p]));
       const empleadosPorNumero = new Map(store.data.empleados.map((x) => [x.numero, x]));
       return store.data.etiquetas
-        .map((e) => unir(e, pedidosPorId.get(e.pedidoId), empleadosPorNumero.get(e.empleado)))
+        .map((e) => vista(e, actor, pedidosPorId.get(e.pedidoId), empleadosPorNumero.get(e.empleado)))
         .sort((a, b) => b.id - a.id);
     },
 
     auditoria: () => [...store.data.auditoria].reverse(),
 
     create(pedidoId, actor) {
-      pedidos.get(pedidoId); // 404 si no existe
       const sig = pedidos.siguiente(pedidoId);
       if (!sig) throw new HttpError(409, 'Este pedido ya tiene todas sus etiquetas generadas.');
 
@@ -68,14 +70,13 @@ export function createEtiquetasService(store, pedidos, { horasTurno = 12 } = {})
       };
       store.data.etiquetas.push(nueva);
       store.save();
-      return unir(nueva);
+      return vista(nueva, actor);
     },
 
     /** Edita pedido / cliente / producto (se elige otra línea de pedido); caja y piezas se reasignan. */
     update(id, pedidoId, actor) {
       const e = buscar(id);
-      if (e.pedidoId === pedidoId) return unir(e);
-      pedidos.get(pedidoId);
+      if (e.pedidoId === pedidoId) return vista(e, actor);
       const sig = pedidos.siguiente(pedidoId);
       if (!sig) throw new HttpError(409, 'El pedido elegido ya tiene todas sus etiquetas generadas.');
 
@@ -84,7 +85,7 @@ export function createEtiquetasService(store, pedidos, { horasTurno = 12 } = {})
       e.piezas = sig.piezas;
       bitacora(id, 'Editada', actor);
       store.save();
-      return unir(e);
+      return vista(e, actor);
     },
 
     remove(id, actor) {

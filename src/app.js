@@ -11,7 +11,7 @@ import { errorHandler, HttpError } from './utils/errors.js';
 
 export function createApp(store) {
   const services = createServices(store);
-  const auth = authenticate(store);
+  const auth = authenticate(services.empleados);
 
   const app = express();
   app.disable('x-powered-by');
@@ -21,7 +21,7 @@ export function createApp(store) {
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-  app.use('/api/auth', authRoutes(store, services));
+  app.use('/api/auth', authRoutes(services, auth));
   app.use('/api/pedidos', auth, pedidosRoutes(services));
   app.use('/api/etiquetas', auth, etiquetasRoutes(services));
   app.use('/api/empleados', auth, requireRole('Administrador'), empleadosRoutes(services));

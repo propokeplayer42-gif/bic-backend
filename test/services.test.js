@@ -37,6 +37,13 @@ describe('pedidos', () => {
     assert.equal(s.pedidos.list()[0].totalCajas, 3);
   });
 
+  it('acepta cantidades como texto, como llegan de un CSV', () => {
+    const r = importar([{ numero: '7', cliente: 'C', producto: ' Azul ', cantidad: '120', piezasPorCaja: '' }]);
+    assert.equal(r.agregados, 1);
+    const [p] = s.pedidos.list();
+    assert.deepEqual([p.cantidad, p.piezasPorCaja, p.producto], [120, 50, 'azul']);
+  });
+
   it('rechaza filas inválidas y omite duplicados', () => {
     const r = importar([fila(), fila(), fila({ numero: '' }), fila({ numero: '2', cantidad: 0 }), fila({ numero: '3', piezasPorCaja: -5 })]);
     assert.equal(r.agregados, 1);
@@ -77,7 +84,7 @@ describe('etiquetas', () => {
     s.etiquetas.create(id, op1);
     s.etiquetas.create(id, op1);
     assert.throws(() => s.etiquetas.create(id, op1), { status: 409 });
-    assert.equal(s.etiquetas.list().length, 2);
+    assert.equal(s.etiquetas.list(op1).length, 2);
   });
 
   it('no reutiliza el id de una etiqueta eliminada (la bitácora sigue apuntando a la correcta)', () => {
@@ -100,12 +107,16 @@ describe('etiquetas', () => {
     assert.throws(() => s.etiquetas.remove(e.id, op2), { status: 403 });
     assert.throws(() => s.etiquetas.remove(e.id, admin), { status: 403 });
 
+    const delTurno = (actor) => s.etiquetas.list(actor)[0].delTurno;
+    assert.deepEqual([delTurno(op1), delTurno(op2), delTurno(admin)], [true, false, false]);
+
     store.data.etiquetas[0].fecha = new Date(Date.now() - 13 * 3600 * 1000).toISOString();
+    assert.equal(delTurno(op1), false);
     assert.throws(() => s.etiquetas.remove(e.id, op1), { status: 403 }); // fuera de turno
 
     store.data.etiquetas[0].fecha = new Date().toISOString();
     s.etiquetas.remove(e.id, op1);
-    assert.equal(s.etiquetas.list().length, 0);
+    assert.equal(s.etiquetas.list(op1).length, 0);
   });
 
   it('reutiliza el número de caja liberado y no repite cajas', () => {
