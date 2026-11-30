@@ -5,6 +5,8 @@ contraseñas cifradas con **scrypt** y base de datos local en un archivo JSON (`
 
 El frontend está en el repositorio **bic-frontend**.
 
+![Arquitectura del Sistema BIC](docs/arquitectura.png)
+
 ## Cómo correrlo (tutorial)
 
 Requisitos: **Node.js 20.6 o superior** (`node --version`) y VS Code.
@@ -32,7 +34,7 @@ Para **empezar de cero**, detén el servidor y borra la carpeta `data/`.
 ### Pruebas
 
 ```bash
-npm test           # 17 pruebas de las reglas de negocio (node:test, sin dependencias extra)
+npm test           # 15 pruebas de las reglas de negocio (node:test, sin dependencias extra)
 ```
 
 ### Probar la API a mano
@@ -66,12 +68,12 @@ src/
 ├── services/        reglas de negocio: pedidos, etiquetas, empleados
 ├── routes/          endpoints HTTP (delgados, llaman a los servicios)
 ├── middleware/      autenticación JWT, roles y freno de intentos de login
-└── utils/           jwt, password, errores
+└── utils/           jwt, password, errores, ids de ruta
 test/                pruebas con node:test
 ```
 
-Para cambiar a una base de datos externa (MongoDB, Supabase…) solo se reemplaza `src/db/store.js` y las
-lecturas/escrituras de `store.data` dentro de `src/services/`.
+Para cambiar a una base de datos externa (MongoDB, Supabase…) se reemplaza `src/db/store.js` y las
+lecturas/escrituras de `store.data`, que solo están en `src/services/`.
 
 ## Endpoints
 
@@ -85,7 +87,7 @@ Todos van bajo `/api` y, salvo `login` y `health`, requieren `Authorization: Bea
 | GET | `/pedidos` | cualquiera |
 | POST | `/pedidos/import` `{rows:[{numero,cliente,producto,cantidad,piezasPorCaja?}]}` | Administrador |
 | DELETE | `/pedidos/:id` (solo "No iniciado") | Administrador |
-| GET | `/etiquetas` | cualquiera |
+| GET | `/etiquetas` (cada una trae `delTurno`: si quien consulta puede eliminarla) | cualquiera |
 | POST | `/etiquetas` `{pedidoId}` (caja y piezas las asigna el servidor) | Operador |
 | PUT | `/etiquetas/:id` `{pedidoId}` | cualquiera |
 | DELETE | `/etiquetas/:id` (solo las propias del turno, últimas 12 h) | Operador |
