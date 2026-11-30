@@ -6,7 +6,7 @@ import { HttpError } from '../utils/errors.js';
  *  - RF-10  reimprimir, editar y eliminar; el operador solo elimina las suyas dentro de su turno
  *  - RF-21  bitácora de quién y cuándo edita, reimprime o elimina
  */
-export function createEtiquetasService(store, pedidos, { horasTurno = 12 } = {}) {
+export function createEtiquetasService(store, pedidos, { horasTurno }) {
   /** Solo el operador que la generó, dentro de su turno, puede eliminarla. */
   const enTurno = (e, actor) =>
     actor.rol === 'Operador' &&

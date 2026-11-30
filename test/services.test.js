@@ -8,7 +8,7 @@ let store, s, admin, op1, op2;
 
 beforeEach(() => {
   store = new Store(null, seedData); // en memoria
-  s = createServices(store, { horasTurno: 12 });
+  s = createServices(store);
   const [a, o1, o2] = s.empleados.list().sort((x, y) => x.numero.localeCompare(y.numero));
   admin = a;
   op1 = o1;
