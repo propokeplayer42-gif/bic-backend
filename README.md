@@ -32,7 +32,7 @@ Para **empezar de cero**, detén el servidor y borra la carpeta `data/`.
 ### Pruebas
 
 ```bash
-npm test           # 15 pruebas de las reglas de negocio (node:test, sin dependencias extra)
+npm test           # 16 pruebas de las reglas de negocio (node:test, sin dependencias extra)
 ```
 
 ### Probar la API a mano
@@ -52,6 +52,7 @@ curl http://localhost:4000/api/pedidos -H "Authorization: Bearer <token>"
 | `JWT_SECRET` | Firma de los tokens. **Cámbialo antes de publicar** | (de desarrollo) |
 | `JWT_EXPIRES_IN` | Vigencia del token | 8h |
 | `CORS_ORIGIN` | Orígenes permitidos, separados por coma | http://localhost:5173 |
+| `TRUST_PROXY` | Proxies delante de la API (Nginx, Cloudflare) para leer la IP real | 0 |
 | `DB_FILE` | Archivo de la base de datos | ./data/db.json |
 
 ## Estructura

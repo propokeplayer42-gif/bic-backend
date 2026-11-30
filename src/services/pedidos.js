@@ -10,14 +10,11 @@ export const PIEZAS_POR_CAJA_DEFAULT = 50;
  */
 export function createPedidosService(store) {
   const etiquetasDe = (pedidoId) => store.data.etiquetas.filter((e) => e.pedidoId === pedidoId);
+  const totalCajas = (p) => Math.ceil(p.cantidad / p.piezasPorCaja);
 
-  /** Siguiente caja y piezas del pedido, o null si ya tiene todas sus etiquetas. */
-  function siguiente(pedidoId) {
-    const p = store.data.pedidos.find((x) => x.id === pedidoId);
-    if (!p) return null;
-    const hechas = etiquetasDe(pedidoId);
-    const total = Math.ceil(p.cantidad / p.piezasPorCaja);
-    if (hechas.length >= total) return null;
+  /** Siguiente caja y piezas, dadas las etiquetas ya hechas del pedido; null si ya están todas. */
+  function calcularSiguiente(p, hechas) {
+    if (hechas.length >= totalCajas(p)) return null;
 
     const usadas = new Set(hechas.map((e) => e.caja));
     let caja = 1;
@@ -28,21 +25,34 @@ export function createPedidosService(store) {
     return piezas > 0 ? { caja, piezas } : null;
   }
 
-  function toView(p) {
-    const cajasGeneradas = etiquetasDe(p.id).length;
-    const totalCajas = Math.ceil(p.cantidad / p.piezasPorCaja);
-    const avance = Math.min(100, Math.round((cajasGeneradas / totalCajas) * 100));
-    const estatus = cajasGeneradas === 0 ? 'No iniciado' : cajasGeneradas >= totalCajas ? 'Terminado' : 'Progreso';
-    const sig = siguiente(p.id);
+  function siguiente(pedidoId) {
+    const p = store.data.pedidos.find((x) => x.id === pedidoId);
+    return p ? calcularSiguiente(p, etiquetasDe(pedidoId)) : null;
+  }
+
+  function toView(p, hechas = etiquetasDe(p.id)) {
+    const total = totalCajas(p);
+    const cajasGeneradas = hechas.length;
+    const sig = calcularSiguiente(p, hechas);
     return {
       ...p,
-      totalCajas,
+      totalCajas: total,
       cajasGeneradas,
-      avance,
-      estatus,
+      avance: Math.min(100, Math.round((cajasGeneradas / total) * 100)),
+      estatus: cajasGeneradas === 0 ? 'No iniciado' : cajasGeneradas >= total ? 'Terminado' : 'Progreso',
       siguienteCaja: sig?.caja ?? null,
       siguientePiezas: sig?.piezas ?? null,
     };
+  }
+
+  /** Agrupa las etiquetas por pedido en una sola pasada (evita recorrerlas una vez por pedido). */
+  function etiquetasPorPedido() {
+    const mapa = new Map();
+    for (const e of store.data.etiquetas) {
+      if (!mapa.has(e.pedidoId)) mapa.set(e.pedidoId, []);
+      mapa.get(e.pedidoId).push(e);
+    }
+    return mapa;
   }
 
   const entero = (v) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null);
@@ -50,7 +60,10 @@ export function createPedidosService(store) {
   return {
     siguiente,
 
-    list: () => store.data.pedidos.map(toView),
+    list() {
+      const porPedido = etiquetasPorPedido();
+      return store.data.pedidos.map((p) => toView(p, porPedido.get(p.id) ?? []));
+    },
 
     get(id) {
       const p = store.data.pedidos.find((x) => x.id === id);
@@ -68,7 +81,6 @@ export function createPedidosService(store) {
       let omitidos = 0;
       const clave = (r) => `${r.numero}|${r.cliente}|${r.producto}`.toLowerCase();
       const existentes = new Set(store.data.pedidos.map(clave));
-      let id = store.nextId('pedidos');
 
       rows.forEach((r, i) => {
         const fila = i + 2; // la fila 1 son los encabezados
@@ -91,7 +103,7 @@ export function createPedidosService(store) {
           omitidos++;
         } else {
           existentes.add(clave(reg));
-          nuevos.push({ id: id++, ...reg, fecha: new Date().toISOString() });
+          nuevos.push({ id: store.nextId('pedidos'), ...reg, fecha: new Date().toISOString() });
         }
       });
 

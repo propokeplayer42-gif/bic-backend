@@ -7,17 +7,17 @@ import { HttpError } from '../utils/errors.js';
  *  - RF-21  bitácora de quién y cuándo edita, reimprime o elimina
  */
 export function createEtiquetasService(store, pedidos, { horasTurno = 12 } = {}) {
-  const unir = (e) => {
-    const p = store.data.pedidos.find((x) => x.id === e.pedidoId);
-    const emp = store.data.empleados.find((x) => x.numero === e.empleado);
-    return {
-      ...e,
-      pedido: p?.numero,
-      cliente: p?.cliente,
-      producto: p?.producto,
-      operador: emp ? `${emp.nombre} ${emp.apellido}` : e.empleado,
-    };
-  };
+  const unir = (
+    e,
+    p = store.data.pedidos.find((x) => x.id === e.pedidoId),
+    emp = store.data.empleados.find((x) => x.numero === e.empleado)
+  ) => ({
+    ...e,
+    pedido: p?.numero,
+    cliente: p?.cliente,
+    producto: p?.producto,
+    operador: emp ? `${emp.nombre} ${emp.apellido}` : e.empleado,
+  });
 
   const buscar = (id) => {
     const e = store.data.etiquetas.find((x) => x.id === id);
@@ -42,7 +42,14 @@ export function createEtiquetasService(store, pedidos, { horasTurno = 12 } = {})
     Date.now() - new Date(e.fecha).getTime() < horasTurno * 3600 * 1000;
 
   return {
-    list: () => store.data.etiquetas.map(unir).sort((a, b) => b.id - a.id),
+    list() {
+      // Índices por id para unir en una sola pasada (en vez de buscar en los arreglos por cada etiqueta).
+      const pedidosPorId = new Map(store.data.pedidos.map((p) => [p.id, p]));
+      const empleadosPorNumero = new Map(store.data.empleados.map((x) => [x.numero, x]));
+      return store.data.etiquetas
+        .map((e) => unir(e, pedidosPorId.get(e.pedidoId), empleadosPorNumero.get(e.empleado)))
+        .sort((a, b) => b.id - a.id);
+    },
 
     auditoria: () => [...store.data.auditoria].reverse(),
 

@@ -27,7 +27,14 @@ export class Store {
     fs.renameSync(tmp, this.file);
   }
 
+  /**
+   * Id nuevo que nunca se reutiliza, aunque se borre el último registro
+   * (si se reutilizara, la bitácora apuntaría a una etiqueta distinta).
+   */
   nextId(coleccion) {
-    return this.data[coleccion].reduce((max, x) => Math.max(max, x.id), 0) + 1;
+    const seq = (this.data.seq ??= {});
+    // Bases de datos creadas antes de existir `seq`: se parte del id más alto.
+    seq[coleccion] ??= this.data[coleccion].reduce((m, x) => Math.max(m, x.id), 0);
+    return ++seq[coleccion];
   }
 }

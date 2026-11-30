@@ -14,6 +14,8 @@ export function createApp(store) {
   const auth = authenticate(store);
 
   const app = express();
+  app.disable('x-powered-by');
+  if (config.trustProxy) app.set('trust proxy', config.trustProxy);
   app.use(cors({ origin: config.corsOrigin }));
   app.use(express.json({ limit: '5mb' }));
 

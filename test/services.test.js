@@ -80,6 +80,18 @@ describe('etiquetas', () => {
     assert.equal(s.etiquetas.list().length, 2);
   });
 
+  it('no reutiliza el id de una etiqueta eliminada (la bitácora sigue apuntando a la correcta)', () => {
+    importar([fila()]);
+    const [p] = s.pedidos.list();
+    s.etiquetas.create(p.id, op1);
+    const borrada = s.etiquetas.create(p.id, op1);
+    s.etiquetas.remove(borrada.id, op1);
+    const nueva = s.etiquetas.create(p.id, op1);
+    assert.notEqual(nueva.id, borrada.id);
+    assert.equal(nueva.caja, borrada.caja); // la caja liberada sí se vuelve a usar
+    assert.equal(s.etiquetas.auditoria().filter((a) => a.etiquetaId === nueva.id).length, 0);
+  });
+
   it('el operador elimina solo sus etiquetas dentro del turno; el admin no', () => {
     importar([fila()]);
     const { id } = s.pedidos.list()[0];
