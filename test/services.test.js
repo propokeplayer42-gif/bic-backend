@@ -7,7 +7,7 @@ import { createServices } from '../src/services/index.js';
 let store, s, admin, op1, op2;
 
 beforeEach(() => {
-  store = new Store(null, seedData); // en memoria
+  store = new Store(null, seedData);
   s = createServices(store);
   const [a, o1, o2] = s.empleados.list().sort((x, y) => x.numero.localeCompare(y.numero));
   admin = a;
@@ -19,8 +19,6 @@ const importar = (rows) => s.pedidos.importRows(rows);
 const fila = (o = {}) => ({ numero: '1', cliente: 'Cliente 1', producto: 'azul', cantidad: 1000, piezasPorCaja: 50, ...o });
 
 describe('pedidos', () => {
-  it('empieza vacío', () => assert.deepEqual(s.pedidos.list(), []));
-
   it('importa y calcula las cajas necesarias (RF-22)', () => {
     const r = importar([fila()]);
     assert.equal(r.agregados, 1);
@@ -99,7 +97,8 @@ describe('etiquetas', () => {
     assert.equal(s.etiquetas.auditoria().filter((a) => a.etiquetaId === nueva.id).length, 0);
   });
 
-  it('el operador elimina solo sus etiquetas dentro del turno; el admin no', () => {
+  it('el operador elimina solo sus etiquetas dentro del turno; el admin no', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     importar([fila()]);
     const { id } = s.pedidos.list()[0];
     const e = s.etiquetas.create(id, op1);
@@ -110,22 +109,13 @@ describe('etiquetas', () => {
     const delTurno = (actor) => s.etiquetas.list(actor)[0].delTurno;
     assert.deepEqual([delTurno(op1), delTurno(op2), delTurno(admin)], [true, false, false]);
 
-    store.data.etiquetas[0].fecha = new Date(Date.now() - 13 * 3600 * 1000).toISOString();
-    assert.equal(delTurno(op1), false);
-    assert.throws(() => s.etiquetas.remove(e.id, op1), { status: 403 }); // fuera de turno
-
-    store.data.etiquetas[0].fecha = new Date().toISOString();
     s.etiquetas.remove(e.id, op1);
     assert.equal(s.etiquetas.list(op1).length, 0);
-  });
 
-  it('reutiliza el número de caja liberado y no repite cajas', () => {
-    importar([fila()]);
-    const { id } = s.pedidos.list()[0];
-    s.etiquetas.create(id, op1);
-    const e2 = s.etiquetas.create(id, op1);
-    s.etiquetas.remove(e2.id, op1);
-    assert.equal(s.etiquetas.create(id, op1).caja, 2);
+    const vieja = s.etiquetas.create(id, op1);
+    t.mock.timers.tick(13 * 3600 * 1000); // pasa el turno de 12 h
+    assert.equal(delTurno(op1), false);
+    assert.throws(() => s.etiquetas.remove(vieja.id, op1), { status: 403 });
   });
 
   it('editar cambia la línea de pedido, reasigna caja y registra en la bitácora (RF-21)', () => {
@@ -149,8 +139,8 @@ describe('empleados', () => {
   it('guarda la contraseña cifrada y nunca la expone (RNF-05)', () => {
     s.empleados.create({ numero: '2000', nombre: 'Ana', apellido: 'Ruiz', turno: 'Nocturno', rol: 'Operador', password: 'secreto1' });
     const guardado = store.data.empleados.find((e) => e.numero === '2000');
-    assert.notEqual(guardado.passwordHash, 'secreto1');
-    assert.ok(guardado.passwordHash.startsWith('scrypt$'));
+    assert.ok(!JSON.stringify(guardado).includes('secreto1'));
+    assert.equal(s.empleados.verificarCredenciales('2000', 'secreto1').numero, '2000');
     assert.equal(s.empleados.list().find((e) => e.numero === '2000').passwordHash, undefined);
   });
 

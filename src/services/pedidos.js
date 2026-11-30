@@ -12,7 +12,6 @@ export function createPedidosService(store) {
   const etiquetasDe = (pedidoId) => store.data.etiquetas.filter((e) => e.pedidoId === pedidoId);
   const totalCajas = (p) => Math.ceil(p.cantidad / p.piezasPorCaja);
 
-  /** Siguiente caja y piezas, dadas las etiquetas ya hechas del pedido; null si ya están todas. */
   function calcularSiguiente(p, hechas) {
     if (hechas.length >= totalCajas(p)) return null;
 
@@ -31,7 +30,6 @@ export function createPedidosService(store) {
     return p;
   }
 
-  /** Siguiente caja y piezas del pedido; null si ya tiene todas sus etiquetas. 404 si no existe. */
   const siguiente = (pedidoId) => calcularSiguiente(buscar(pedidoId), etiquetasDe(pedidoId));
 
   const get = (id) => toView(buscar(id));
@@ -51,7 +49,6 @@ export function createPedidosService(store) {
     };
   }
 
-  /** Agrupa las etiquetas por pedido en una sola pasada (evita recorrerlas una vez por pedido). */
   function etiquetasPorPedido() {
     const mapa = new Map();
     for (const e of store.data.etiquetas) {

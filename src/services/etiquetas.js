@@ -7,13 +7,12 @@ import { HttpError } from '../utils/errors.js';
  *  - RF-21  bitácora de quién y cuándo edita, reimprime o elimina
  */
 export function createEtiquetasService(store, pedidos, { horasTurno }) {
-  /** Solo el operador que la generó, dentro de su turno, puede eliminarla. */
   const enTurno = (e, actor) =>
     actor.rol === 'Operador' &&
     e.empleado === actor.numero &&
     Date.now() - new Date(e.fecha).getTime() < horasTurno * 3600 * 1000;
 
-  /** Etiqueta con los datos de su pedido y operador; `delTurno` dice si `actor` la generó en su turno actual. */
+  /** `delTurno` le dice al frontend si `actor` puede eliminarla y si entra en su reporte del turno. */
   const vista = (
     e,
     actor,
@@ -73,7 +72,7 @@ export function createEtiquetasService(store, pedidos, { horasTurno }) {
       return vista(nueva, actor);
     },
 
-    /** Edita pedido / cliente / producto (se elige otra línea de pedido); caja y piezas se reasignan. */
+    /** De una etiqueta impresa solo se edita pedido, cliente y producto (documento de requerimientos). */
     update(id, pedidoId, actor) {
       const e = buscar(id);
       if (e.pedidoId === pedidoId) return vista(e, actor);
