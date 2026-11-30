@@ -65,7 +65,7 @@ src/
 ├── db/              store.js (archivo JSON) y seed.js (usuarios iniciales)
 ├── services/        reglas de negocio: pedidos, etiquetas, empleados
 ├── routes/          endpoints HTTP (delgados, llaman a los servicios)
-├── middleware/      autenticación JWT y roles
+├── middleware/      autenticación JWT, roles y freno de intentos de login
 └── utils/           jwt, password, errores
 test/                pruebas con node:test
 ```
