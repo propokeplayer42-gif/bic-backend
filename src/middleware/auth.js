@@ -1,21 +1,20 @@
 import { HttpError } from '../utils/errors.js';
 import { verifyToken } from '../utils/jwt.js';
-import { publicUser } from '../services/empleados.js';
 
 /** RNF-02: solo usuarios autenticados. Valida el JWT y carga al empleado vigente (si lo borran, pierde acceso). */
-export const authenticate = (store) => (req, res, next) => {
+export const authenticate = (empleados) => (req, res, next) => {
   const [tipo, token] = (req.headers.authorization || '').split(' ');
   if (tipo !== 'Bearer' || !token) return next(new HttpError(401, 'No autenticado'));
 
+  let user = null;
   try {
-    const payload = verifyToken(token);
-    const emp = store.data.empleados.find((e) => e.numero === payload.sub);
-    if (!emp) throw new Error('empleado inexistente');
-    req.user = publicUser(emp);
-    next();
+    user = empleados.vigente(verifyToken(token).sub);
   } catch {
-    next(new HttpError(401, 'Sesión inválida o expirada'));
+    // token mal formado, con otra firma o expirado
   }
+  if (!user) return next(new HttpError(401, 'Sesión inválida o expirada'));
+  req.user = user;
+  next();
 };
 
 /** Cada rol ve y usa únicamente sus módulos. */

@@ -4,8 +4,7 @@ import { hashPassword, verifyPassword } from '../utils/password.js';
 export const TURNOS = ['Matutino', 'Vespertino', 'Nocturno'];
 export const ROLES = ['Operador', 'Administrador'];
 
-/** Nunca se expone el hash de la contraseña. */
-export const publicUser = ({ passwordHash, ...resto }) => resto; // eslint-disable-line no-unused-vars
+const publicUser = ({ passwordHash, ...resto }) => resto; // eslint-disable-line no-unused-vars
 
 /** RF-01, RF-16, RNF-05 */
 export function createEmpleadosService(store) {
@@ -34,7 +33,11 @@ export function createEmpleadosService(store) {
   return {
     list: () => store.data.empleados.map(publicUser).sort((a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true })),
 
-    /** Devuelve el empleado (sin hash) si las credenciales son correctas, o null. */
+    vigente(numero) {
+      const e = store.data.empleados.find((x) => x.numero === numero);
+      return e ? publicUser(e) : null;
+    },
+
     verificarCredenciales(numero, password) {
       const e = store.data.empleados.find((x) => x.numero === limpiar(numero));
       if (!e || typeof password !== 'string' || !verifyPassword(password, e.passwordHash)) return null;

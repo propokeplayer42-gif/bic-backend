@@ -1,12 +1,7 @@
 import { Router } from 'express';
 import { requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils/errors.js';
-
-const idDe = (req) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) throw new HttpError(400, 'Id inválido');
-  return id;
-};
+import { idParam } from '../utils/params.js';
 
 const pedidoIdDe = (req) => {
   const id = Number(req.body?.pedidoId);
@@ -17,7 +12,7 @@ const pedidoIdDe = (req) => {
 export default function etiquetasRoutes({ etiquetas }) {
   const r = Router();
 
-  r.get('/', (req, res) => res.json(etiquetas.list()));
+  r.get('/', (req, res) => res.json(etiquetas.list(req.user)));
 
   r.get('/auditoria', requireRole('Administrador'), (req, res) => res.json(etiquetas.auditoria()));
 
@@ -26,15 +21,15 @@ export default function etiquetasRoutes({ etiquetas }) {
     res.status(201).json(etiquetas.create(pedidoIdDe(req), req.user));
   });
 
-  r.put('/:id', (req, res) => res.json(etiquetas.update(idDe(req), pedidoIdDe(req), req.user)));
+  r.put('/:id', (req, res) => res.json(etiquetas.update(idParam(req), pedidoIdDe(req), req.user)));
 
   r.delete('/:id', requireRole('Operador'), (req, res) => {
-    etiquetas.remove(idDe(req), req.user);
+    etiquetas.remove(idParam(req), req.user);
     res.status(204).end();
   });
 
   r.post('/:id/reimpresion', (req, res) => {
-    etiquetas.reimprimir(idDe(req), req.user);
+    etiquetas.reimprimir(idParam(req), req.user);
     res.status(204).end();
   });
 

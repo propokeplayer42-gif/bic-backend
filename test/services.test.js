@@ -7,8 +7,8 @@ import { createServices } from '../src/services/index.js';
 let store, s, admin, op1, op2;
 
 beforeEach(() => {
-  store = new Store(null, seedData); // en memoria
-  s = createServices(store, { horasTurno: 12 });
+  store = new Store(null, seedData);
+  s = createServices(store);
   const [a, o1, o2] = s.empleados.list().sort((x, y) => x.numero.localeCompare(y.numero));
   admin = a;
   op1 = o1;
@@ -19,8 +19,6 @@ const importar = (rows) => s.pedidos.importRows(rows);
 const fila = (o = {}) => ({ numero: '1', cliente: 'Cliente 1', producto: 'azul', cantidad: 1000, piezasPorCaja: 50, ...o });
 
 describe('pedidos', () => {
-  it('empieza vacío', () => assert.deepEqual(s.pedidos.list(), []));
-
   it('importa y calcula las cajas necesarias (RF-22)', () => {
     const r = importar([fila()]);
     assert.equal(r.agregados, 1);
@@ -35,6 +33,13 @@ describe('pedidos', () => {
     importar([{ numero: '9', cliente: 'C', producto: 'roja', cantidad: 120 }]);
     assert.equal(s.pedidos.list()[0].piezasPorCaja, 50);
     assert.equal(s.pedidos.list()[0].totalCajas, 3);
+  });
+
+  it('acepta cantidades como texto, como llegan de un CSV', () => {
+    const r = importar([{ numero: '7', cliente: 'C', producto: ' Azul ', cantidad: '120', piezasPorCaja: '' }]);
+    assert.equal(r.agregados, 1);
+    const [p] = s.pedidos.list();
+    assert.deepEqual([p.cantidad, p.piezasPorCaja, p.producto], [120, 50, 'azul']);
   });
 
   it('rechaza filas inválidas y omite duplicados', () => {
@@ -77,10 +82,23 @@ describe('etiquetas', () => {
     s.etiquetas.create(id, op1);
     s.etiquetas.create(id, op1);
     assert.throws(() => s.etiquetas.create(id, op1), { status: 409 });
-    assert.equal(s.etiquetas.list().length, 2);
+    assert.equal(s.etiquetas.list(op1).length, 2);
   });
 
-  it('el operador elimina solo sus etiquetas dentro del turno; el admin no', () => {
+  it('no reutiliza el id de una etiqueta eliminada (la bitácora sigue apuntando a la correcta)', () => {
+    importar([fila()]);
+    const [p] = s.pedidos.list();
+    s.etiquetas.create(p.id, op1);
+    const borrada = s.etiquetas.create(p.id, op1);
+    s.etiquetas.remove(borrada.id, op1);
+    const nueva = s.etiquetas.create(p.id, op1);
+    assert.notEqual(nueva.id, borrada.id);
+    assert.equal(nueva.caja, borrada.caja); // la caja liberada sí se vuelve a usar
+    assert.equal(s.etiquetas.auditoria().filter((a) => a.etiquetaId === nueva.id).length, 0);
+  });
+
+  it('el operador elimina solo sus etiquetas dentro del turno; el admin no', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     importar([fila()]);
     const { id } = s.pedidos.list()[0];
     const e = s.etiquetas.create(id, op1);
@@ -88,21 +106,16 @@ describe('etiquetas', () => {
     assert.throws(() => s.etiquetas.remove(e.id, op2), { status: 403 });
     assert.throws(() => s.etiquetas.remove(e.id, admin), { status: 403 });
 
-    store.data.etiquetas[0].fecha = new Date(Date.now() - 13 * 3600 * 1000).toISOString();
-    assert.throws(() => s.etiquetas.remove(e.id, op1), { status: 403 }); // fuera de turno
+    const delTurno = (actor) => s.etiquetas.list(actor)[0].delTurno;
+    assert.deepEqual([delTurno(op1), delTurno(op2), delTurno(admin)], [true, false, false]);
 
-    store.data.etiquetas[0].fecha = new Date().toISOString();
     s.etiquetas.remove(e.id, op1);
-    assert.equal(s.etiquetas.list().length, 0);
-  });
+    assert.equal(s.etiquetas.list(op1).length, 0);
 
-  it('reutiliza el número de caja liberado y no repite cajas', () => {
-    importar([fila()]);
-    const { id } = s.pedidos.list()[0];
-    s.etiquetas.create(id, op1);
-    const e2 = s.etiquetas.create(id, op1);
-    s.etiquetas.remove(e2.id, op1);
-    assert.equal(s.etiquetas.create(id, op1).caja, 2);
+    const vieja = s.etiquetas.create(id, op1);
+    t.mock.timers.tick(13 * 3600 * 1000); // pasa el turno de 12 h
+    assert.equal(delTurno(op1), false);
+    assert.throws(() => s.etiquetas.remove(vieja.id, op1), { status: 403 });
   });
 
   it('editar cambia la línea de pedido, reasigna caja y registra en la bitácora (RF-21)', () => {
@@ -126,8 +139,8 @@ describe('empleados', () => {
   it('guarda la contraseña cifrada y nunca la expone (RNF-05)', () => {
     s.empleados.create({ numero: '2000', nombre: 'Ana', apellido: 'Ruiz', turno: 'Nocturno', rol: 'Operador', password: 'secreto1' });
     const guardado = store.data.empleados.find((e) => e.numero === '2000');
-    assert.notEqual(guardado.passwordHash, 'secreto1');
-    assert.ok(guardado.passwordHash.startsWith('scrypt$'));
+    assert.ok(!JSON.stringify(guardado).includes('secreto1'));
+    assert.equal(s.empleados.verificarCredenciales('2000', 'secreto1').numero, '2000');
     assert.equal(s.empleados.list().find((e) => e.numero === '2000').passwordHash, undefined);
   });
 
