@@ -1,0 +1,26 @@
+# VM del BACKEND: API (Node) + Nginx. La base de datos es externa (MongoDB Atlas).
+# Uso: copia .env.example a .env, llénalo y ejecuta:  docker compose up -d --build
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      TRUST_PROXY: "1" # un proxy delante (Nginx), para ver la IP real en el límite de intentos de login
+    expose:
+      - "4000" # solo visible para Nginx dentro de la red de Docker, no para internet
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    environment:
+      FRONTEND_ORIGIN: ${CORS_ORIGIN:?Define CORS_ORIGIN en el archivo .env}
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro

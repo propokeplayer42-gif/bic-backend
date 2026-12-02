@@ -1,16 +1,21 @@
 import { createApp } from './app.js';
-import { config } from './config.js';
-import { seedData } from './db/seed.js';
-import { Store } from './db/store.js';
+import { config, validarProduccion } from './config.js';
+import { createDb } from './db/index.js';
 
-if (!process.env.JWT_SECRET) {
-  console.warn('⚠  JWT_SECRET no está definido; usando un secreto de desarrollo. Crea el archivo .env.');
-}
+validarProduccion();
 
-const store = new Store(config.dbFile, seedData);
-const app = createApp(store);
+const db = await createDb(config);
+const app = createApp(db);
 
-app.listen(config.port, () => {
-  console.log(`API BIC escuchando en http://localhost:${config.port}`);
-  console.log(`Base de datos local: ${config.dbFile}`);
+const server = app.listen(config.port, () => {
+  console.log(`API BIC escuchando en el puerto ${config.port}`);
+  console.log(config.mongoUri ? 'Base de datos: MongoDB (externa)' : `Base de datos local: ${config.dbFile}`);
 });
+
+const cerrar = async () => {
+  server.close();
+  await db.close();
+  process.exit(0);
+};
+process.on('SIGTERM', cerrar);
+process.on('SIGINT', cerrar);

@@ -1,11 +1,15 @@
 # BIC · Backend
 
 API REST del **Sistema BIC (control de etiquetas)**. Node.js 20.6+ y Express; autenticación con **JWT**,
-contraseñas cifradas con **scrypt** y base de datos local en un archivo JSON (`data/db.json`).
+contraseñas cifradas con **scrypt**. Los datos van en **MongoDB Atlas** (base externa) en producción y en un
+archivo JSON local (`data/db.json`) cuando se desarrolla sin configurar MongoDB.
 
 El frontend está en el repositorio **bic-frontend**.
+**Para publicarlo en AWS (EC2 + Docker + Cloudflare) sigue la guía [DEPLOY.md](DEPLOY.md).**
 
 ![Arquitectura del Sistema BIC](docs/arquitectura.png)
+
+> El diagrama muestra el desarrollo local con archivo JSON. En producción la base de datos es MongoDB Atlas, fuera de la VM (ver `DEPLOY.md`).
 
 ## Cómo correrlo (tutorial)
 
@@ -34,7 +38,7 @@ Para **empezar de cero**, detén el servidor y borra la carpeta `data/`.
 ### Pruebas
 
 ```bash
-npm test           # 15 pruebas de las reglas de negocio (node:test, sin dependencias extra)
+npm test           # 32 pruebas: reglas de negocio, peticiones simultáneas, base de datos y configuración (node:test)
 ```
 
 ### Probar la API a mano
@@ -53,9 +57,13 @@ curl http://localhost:4000/api/pedidos -H "Authorization: Bearer <token>"
 | `PORT` | Puerto de la API | 4000 |
 | `JWT_SECRET` | Firma de los tokens. **Cámbialo antes de publicar** | (de desarrollo) |
 | `JWT_EXPIRES_IN` | Vigencia del token | 8h |
-| `CORS_ORIGIN` | Orígenes permitidos, separados por coma | http://localhost:5173 |
+| `CORS_ORIGIN` | Origen del frontend permitido (en producción, uno solo con `https://`) | http://localhost:5173 |
 | `TRUST_PROXY` | Proxies delante de la API (Nginx, Cloudflare) para leer la IP real | 0 |
-| `DB_FILE` | Archivo de la base de datos | ./data/db.json |
+| `MONGODB_URI` | Cadena de conexión de MongoDB Atlas. **Obligatoria en producción** | (vacía: usa archivo) |
+| `MONGODB_DB` | Nombre de la base en MongoDB | bic |
+| `DB_FILE` | Archivo de la base local (solo sin `MONGODB_URI`) | ./data/db.json |
+| `SEED_ADMIN_PASSWORD` / `SEED_OPERADOR_PASSWORD` | Claves de los usuarios iniciales; **obligatorias en producción** si la base está vacía | admin123 / oper123 (solo desarrollo) |
+| `NODE_ENV` | Con `production` se exigen `MONGODB_URI`, un `JWT_SECRET` real y `CORS_ORIGIN` sin localhost | (vacío) |
 
 ## Estructura
 
@@ -64,16 +72,20 @@ src/
 ├── server.js        arranque
 ├── app.js           Express, CORS y rutas
 ├── config.js        variables de entorno
-├── db/              store.js (archivo JSON) y seed.js (usuarios iniciales)
-├── services/        reglas de negocio: pedidos, etiquetas, empleados
+├── db/              mongoDb.js (producción) · memoryDb.js (archivo JSON, desarrollo y pruebas)
+│                    schema.js (índices únicos) · seed.js (usuarios iniciales)
+├── services/        reglas de negocio async: pedidos, etiquetas, empleados
 ├── routes/          endpoints HTTP (delgados, llaman a los servicios)
 ├── middleware/      autenticación JWT, roles y freno de intentos de login
-└── utils/           jwt, password, errores, ids de ruta
+└── utils/           jwt, password, candado de escritura, errores, ids de ruta
 test/                pruebas con node:test
+Dockerfile · docker-compose.yml · nginx/   despliegue (ver DEPLOY.md)
 ```
 
-Para cambiar a una base de datos externa (MongoDB, Supabase…) se reemplaza `src/db/store.js` y las
-lecturas/escrituras de `store.data`, que solo están en `src/services/`.
+Los servicios hablan con la base de datos solo a través de una interfaz pequeña (`find`, `findOne`, `insertOne`,
+`insertMany`, `updateOne`, `deleteOne`, `count`, `nextId`) que cumplen `MongoDb` y `MemoryDb`. Así las mismas reglas
+de negocio se prueban en memoria y corren sobre MongoDB. Dos operadores que generan etiquetas a la vez no pueden
+repetir caja: las escrituras pasan por un candado y, además, hay un índice único `{pedidoId, caja}` en la base.
 
 ## Endpoints
 

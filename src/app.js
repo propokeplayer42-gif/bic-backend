@@ -9,8 +9,8 @@ import pedidosRoutes from './routes/pedidos.js';
 import { createServices } from './services/index.js';
 import { errorHandler, HttpError } from './utils/errors.js';
 
-export function createApp(store) {
-  const services = createServices(store);
+export function createApp(db) {
+  const services = createServices(db);
   const auth = authenticate(services.empleados);
 
   const app = express();
