@@ -1,11 +1,13 @@
 import { config } from '../config.js';
+import { createLock } from '../utils/lock.js';
 import { createEmpleadosService } from './empleados.js';
 import { createEtiquetasService } from './etiquetas.js';
 import { createPedidosService } from './pedidos.js';
 
-export function createServices(store) {
-  const pedidos = createPedidosService(store);
-  const etiquetas = createEtiquetasService(store, pedidos, { horasTurno: config.horasTurno });
-  const empleados = createEmpleadosService(store);
+export function createServices(db, { horasTurno = config.horasTurno } = {}) {
+  const lock = createLock();
+  const pedidos = createPedidosService(db, lock);
+  const etiquetas = createEtiquetasService(db, pedidos, lock, { horasTurno });
+  const empleados = createEmpleadosService(db, lock);
   return { pedidos, etiquetas, empleados };
 }
