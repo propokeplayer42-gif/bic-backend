@@ -5,6 +5,16 @@ contraseñas cifradas con **scrypt**. Los datos van en **MongoDB Atlas** (base e
 archivo JSON local (`data/db.json`) cuando se desarrolla sin configurar MongoDB.
 
 El frontend está en el repositorio **bic-frontend**.
+
+## Enlaces de la entrega
+
+| Qué | Enlace |
+| --- | --- |
+| API publicada (backend) | https://cepecito-be.jorgeup.fun/api/health |
+| App publicada (frontend) | https://cepecito-fe.jorgeup.fun |
+| Repositorio del backend | https://github.com/propokeplayer42-gif/bic-backend |
+| Repositorio del frontend | https://github.com/propokeplayer42-gif/bic-frontend |
+
 **Para publicarlo en AWS (EC2 + Docker + Cloudflare) sigue la guía [DEPLOY.md](DEPLOY.md).**
 
 ![Arquitectura del Sistema BIC](docs/arquitectura.png)
@@ -29,11 +39,8 @@ Para **empezar de cero**, detén el servidor y borra la carpeta `data/`.
 
 ### Usuarios iniciales
 
-| Rol | No. empleado | Contraseña |
-| --- | --- | --- |
-| Administrador | 1000 | admin123 |
-| Operador | 1001 | oper123 |
-| Operador | 1002 | oper123 |
+Al arrancar con la base vacía se crean tres usuarios: el administrador `1000` y los operadores `1001` y `1002`.
+Las credenciales están en el archivo `.env` (`SEED_ADMIN_PASSWORD` y `SEED_OPERADOR_PASSWORD`).
 
 ### Pruebas
 
@@ -45,7 +52,7 @@ npm test           # 32 pruebas: reglas de negocio, peticiones simultáneas, bas
 
 ```bash
 curl -X POST http://localhost:4000/api/auth/login \
-  -H "Content-Type: application/json" -d '{"numero":"1000","password":"admin123"}'
+  -H "Content-Type: application/json" -d '{"numero":"1000","password":"<tu-contraseña>"}'
 # copia el "token" y úsalo:
 curl http://localhost:4000/api/pedidos -H "Authorization: Bearer <token>"
 ```
@@ -62,7 +69,7 @@ curl http://localhost:4000/api/pedidos -H "Authorization: Bearer <token>"
 | `MONGODB_URI` | Cadena de conexión de MongoDB Atlas. **Obligatoria en producción** | (vacía: usa archivo) |
 | `MONGODB_DB` | Nombre de la base en MongoDB | bic |
 | `DB_FILE` | Archivo de la base local (solo sin `MONGODB_URI`) | ./data/db.json |
-| `SEED_ADMIN_PASSWORD` / `SEED_OPERADOR_PASSWORD` | Claves de los usuarios iniciales; **obligatorias en producción** si la base está vacía | admin123 / oper123 (solo desarrollo) |
+| `SEED_ADMIN_PASSWORD` / `SEED_OPERADOR_PASSWORD` | Claves de los usuarios iniciales; **obligatorias en producción** si la base está vacía | (de desarrollo) |
 | `NODE_ENV` | Con `production` se exigen `MONGODB_URI`, un `JWT_SECRET` real y `CORS_ORIGIN` sin localhost | (vacío) |
 
 ## Estructura
